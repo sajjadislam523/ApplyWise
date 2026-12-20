@@ -27,10 +27,10 @@ own window and marks it `stale`, then emails each affected user a single digest
 listing all of their newly stale jobs.
 
 "Activity" means a write through the API, tracked by `lastActivityAt` rather than
-`updatedAt` — see [data-model.md](data-model.md#lastactivityat) for why, and for
-a known issue with jobs that are revived after going stale.
+`updatedAt` — see [data-model.md](data-model.md#lastactivityat) for why.
 
-Stale cards render at reduced opacity with a struck-through title.
+Stale cards render at reduced opacity with a struck-through title. Changing a
+stale job's status to anything else revives it, and the checker watches it again.
 
 *Implemented in:* `backend/src/jobs/staleChecker.ts`, `backend/src/models/Job.model.ts`
 
@@ -38,7 +38,8 @@ Stale cards render at reduced opacity with a struck-through title.
 
 Mark a follow-up as sent and record its date. A second cron job, at 9am, finds
 every job still in `applied` with no follow-up sent and an application date at
-least seven days old, and emails one reminder per job.
+least seven days old, and emails one reminder per job. Each job is reminded
+about once; a failed send is retried on the next run.
 
 The seven-day threshold is fixed in code, unlike the per-job staleness timeout.
 
@@ -119,7 +120,7 @@ Four transactional emails, all sent through Nodemailer:
 | Stale digest | Stale checker run, one per affected user |
 | Follow-up reminder | Follow-up cron, one per qualifying job |
 
-Every send is fire-and-forget. If SMTP is unconfigured or failing, requests still
-succeed and cron jobs still complete — the messages simply do not go out.
+Every send is awaited but caught. If SMTP is unconfigured or failing, requests
+still succeed and cron jobs still complete — the messages simply do not go out.
 
 *Implemented in:* `backend/src/utils/email.ts`

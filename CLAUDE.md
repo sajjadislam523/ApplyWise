@@ -34,12 +34,6 @@ file you can find the documents that describe it.
 
 Confirmed, unfixed, and easy to trip over:
 
-- **`isStale` is never cleared.** Only the stale checker writes it, always to
-  `true`, and it is excluded from `CreateJobInput`. A revived job therefore keeps
-  rendering struck-through and is permanently skipped by both cron jobs, which
-  query `isStale: false`. See [docs/data-model.md](docs/data-model.md#status-and-staleness).
-- **Follow-up reminders never fire in production.** Only the stale check has an
-  external trigger endpoint; `node-cron` does not run on Vercel.
 - **Filter and pagination state is not in the URL.**
 
 ## Repository layout
@@ -113,7 +107,7 @@ Auth is mirrored into `localStorage` (`applywise_access` / `applywise_refresh` /
 - **Every async controller is wrapped in `asyncHandler`** ([error.middleware.ts](backend/src/middleware/error.middleware.ts)) so rejections reach the global `errorHandler`.
 - **Responses always go through `sendSuccess` / `sendError`** ([apiResponse.ts](backend/src/utils/apiResponse.ts)), producing `{ success, message, data, meta? }`. The frontend's [api.ts](frontend/src/lib/api.ts) unwraps `data.data` — except `jobsApi.getAll`, which returns the whole envelope because the paginated list needs `meta`.
 - **Route order matters:** `GET /api/jobs/analytics` is registered before `/:id` in [job.routes.ts](backend/src/routes/job.routes.ts), otherwise Express matches `analytics` as an id.
-- **Emails are fire-and-forget everywhere** — never awaited in a request path or cron loop, so SMTP failure can't break a response.
+- **Emails are awaited but never fatal** — every send is awaited (so Vercel can't freeze a function mid-send) and wrapped in a `catch` that only logs, so SMTP failure can't break a response or a cron run.
 
 ### `lastActivityAt` and the stale checker
 
@@ -121,7 +115,7 @@ Auth is mirrored into `localStorage` (`applywise_access` / `applywise_refresh` /
 
 The stale checker's own `Job.updateMany` deliberately bypasses those hooks (`updateMany` doesn't fire `findOneAndUpdate`), so marking a job stale does not reset its own activity timestamp.
 
-`node-cron` schedules both jobs from `start()` in [app.ts](backend/src/app.ts) — stale check at midnight, follow-up reminders at 9am. **Crons never fire on Vercel**, which has no long-lived process; production relies on an external scheduler POSTing to `/api/internal/run-stale-check`. To test a cron locally, temporarily change its schedule to `*/1 * * * *` and revert before committing.
+`node-cron` schedules both jobs from `start()` in [app.ts](backend/src/app.ts) — stale check at midnight, follow-up reminders at 9am. **Crons never fire on Vercel**, which has no long-lived process; production relies on an external scheduler POSTing to `/api/internal/run-stale-check` and `/api/internal/run-follow-up-reminder`. Both answer `503` until `INTERNAL_SECRET` is set. To test a cron locally, temporarily change its schedule to `*/1 * * * *` and revert before committing.
 
 ### List vs. detail payloads
 

@@ -4,9 +4,24 @@ import Job, { IJob } from '../models/Job.model';
 import { sendSuccess, sendError } from '../utils/apiResponse';
 import { asyncHandler } from '../middleware/error.middleware';
 
+// Fields the server owns. A client can never set these directly: ownership
+// comes from the token, and the rest are written by hooks and cron jobs.
+const SERVER_OWNED_FIELDS = ['_id', 'user', 'isStale', 'lastActivityAt', 'followUpReminderSent', 'createdAt', 'updatedAt'];
+
+const pickClientFields = (body: Record<string, unknown> = {}): Record<string, unknown> => {
+  const data = { ...body };
+  for (const field of SERVER_OWNED_FIELDS) delete data[field];
+  return data;
+};
+
+// User input goes into a $regex, so escape it — otherwise a search for
+// "C++" or "(" is an invalid pattern and a 500, and crafted input can make
+// the regex engine slow.
+const escapeRegex = (value: string): string => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
 // ─── POST /api/jobs ────────────────────────────────────────────────────────
 export const createJob = asyncHandler(async (req: Request, res: Response) => {
-  const job = await Job.create({ ...req.body, user: req.user!.id });
+  const job = await Job.create({ ...pickClientFields(req.body), user: req.user!.id });
   return sendSuccess(res, job, 'Job application created', 201);
 });
 
@@ -38,9 +53,10 @@ export const getJobs = asyncHandler(async (req: Request, res: Response) => {
   }
 
   if (search) {
+    const pattern = escapeRegex(String(search).slice(0, 100));
     query.$or = [
-      { title:   { $regex: search, $options: 'i' } },
-      { company: { $regex: search, $options: 'i' } },
+      { title:   { $regex: pattern, $options: 'i' } },
+      { company: { $regex: pattern, $options: 'i' } },
     ];
   }
 
@@ -78,11 +94,11 @@ export const getJobById = asyncHandler(async (req: Request, res: Response) => {
 
 // ─── PUT /api/jobs/:id ─────────────────────────────────────────────────────
 export const updateJob = asyncHandler(async (req: Request, res: Response) => {
-  const { user: _u, ...updateData } = req.body;
+  const updateData = pickClientFields(req.body);
 
   const job = await Job.findOneAndUpdate(
     { _id: req.params.id, user: req.user!.id },
-    { ...updateData },
+    updateData,
     { new: true, runValidators: true }
   );
 

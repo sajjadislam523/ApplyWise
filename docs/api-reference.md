@@ -256,10 +256,21 @@ Runs the stale check immediately. Exists because `node-cron` never fires on
 Vercel — see [deployment.md](deployment.md#cron-on-serverless).
 
 Requires the header `x-internal-secret` matching the `INTERNAL_SECRET`
-environment variable. Not authenticated as a user; `403` on a mismatch.
+environment variable. Not authenticated as a user; `403` on a mismatch, and
+`503` while `INTERNAL_SECRET` is unset, so the endpoint is closed by default.
 
 ```json
 { "success": true, "marked": 3, "checked": 47 }
+```
+
+### `POST /api/internal/run-follow-up-reminder`
+
+Runs the follow-up reminder immediately, for the same reason and with the same
+`x-internal-secret` guard as the stale check. Each qualifying job is emailed
+about once; a job whose email fails is retried on the next run.
+
+```json
+{ "success": true, "reminded": 2, "checked": 2 }
 ```
 
 ---
@@ -271,6 +282,7 @@ environment variable. Not authenticated as a user; `403` on a mismatch.
 | `400` | Missing or invalid fields |
 | `401` | Missing, invalid, or expired token |
 | `403` | Wrong internal secret |
+| `503` | Internal endpoint called while `INTERNAL_SECRET` is unset |
 | `404` | Not found, or owned by another user |
 | `409` | Email already registered |
 | `429` | Rate limit exceeded on an auth route |

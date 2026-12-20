@@ -97,14 +97,12 @@ to get an Atlas string and a Gmail App Password, are in
 
 ## Known issues
 
-Three worth knowing before you deploy this:
+Worth knowing before you deploy this:
 
-- **Follow-up reminder emails do not send on Vercel.** Serverless has no
-  long-lived process, so `node-cron` never fires; only the stale check has an
-  external trigger endpoint. [Details](docs/deployment.md#cron-on-serverless).
-- **A job that goes stale stays flagged forever.** Nothing clears `isStale`, so a
-  revived application still renders struck-through and is skipped by both cron
-  jobs. [Details](docs/data-model.md#status-and-staleness).
+- **Background jobs need an external scheduler on Vercel.** Serverless has no
+  long-lived process, so `node-cron` never fires; set `INTERNAL_SECRET` and have
+  a scheduler call both internal endpoints daily.
+  [Details](docs/deployment.md#cron-on-serverless).
 - **Filters are not in the URL**, so a filtered view cannot be shared or
   bookmarked. [Details](docs/accessibility.md#outstanding).
 

@@ -88,10 +88,15 @@ POST https://<your-api>/api/internal/run-stale-check
 x-internal-secret: <INTERNAL_SECRET>
 ```
 
-There is no equivalent endpoint for the follow-up reminder, so **follow-up
-reminder emails do not go out on the Vercel deployment at all**. Adding one would
-mean extracting the job's body the way `runStaleCheckManually` already is in
-`backend/src/jobs/staleChecker.ts`.
+Point a second daily schedule at the follow-up reminder, with the same header:
+
+```http
+POST https://<your-api>/api/internal/run-follow-up-reminder
+x-internal-secret: <INTERNAL_SECRET>
+```
+
+Both endpoints answer `503` until `INTERNAL_SECRET` is set on the backend
+project, so set it before creating the schedules.
 
 Deploying the backend to Render using `render.yaml` avoids the whole problem —
 the paid tier keeps a process alive, so both crons fire normally.

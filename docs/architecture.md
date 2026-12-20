@@ -131,9 +131,10 @@ global error handler instead of hanging the request.
 `/:id` in `backend/src/routes/job.routes.ts`. Reverse them and Express matches
 `analytics` as an id.
 
-**Email is fire-and-forget everywhere.** No send is ever awaited in a request
-path or a cron loop, so an SMTP outage cannot fail a registration or block the
-stale check.
+**Email is awaited but never fatal.** Every send is awaited, so a serverless
+function cannot be frozen mid-send after the response goes out, and every send
+is wrapped in a `catch` that only logs. An SMTP outage therefore cannot fail a
+registration or stop a cron run; the message simply does not go out.
 
 ---
 

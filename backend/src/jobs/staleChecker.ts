@@ -45,18 +45,19 @@ export const runStaleCheckManually = async (): Promise<{ marked: number; checked
       );
       console.log(`[StaleChecker] Marked ${staleIds.length}/${candidates.length} stale`);
 
-      // Fire digest email per affected user — never awaited so it never blocks
-      for (const [userId, jobs] of Object.entries(staleByUser)) {
-        User.findById(userId)
-          .select('name email')
-          .then((user) => {
+      // One digest per affected user. Awaited so a serverless function cannot
+      // be frozen mid-send; failures are logged and never stop the others.
+      await Promise.allSettled(
+        Object.entries(staleByUser).map(async ([userId, jobs]) => {
+          try {
+            const user = await User.findById(userId).select('name email');
             if (!user) return;
-            sendStaleDigest(user.email, user.name, jobs).catch((err) =>
-              console.error(`[StaleChecker] Email failed for ${user.email}:`, err)
-            );
-          })
-          .catch((err) => console.error('[StaleChecker] User lookup failed:', err));
-      }
+            await sendStaleDigest(user.email, user.name, jobs);
+          } catch (err) {
+            console.error(`[StaleChecker] Digest failed for user ${userId}:`, err);
+          }
+        })
+      );
     }
 
     return { marked: staleIds.length, checked: candidates.length };

@@ -61,6 +61,7 @@ the reset may not be whoever was signed in, so every existing session ends.
 | `tags` | [String] | Trimmed, no cap |
 | `followUpSent` | Boolean | Default `false` |
 | `followUpDate` | Date | |
+| `followUpReminderSent` | Boolean | Default `false`. Set by the follow-up reminder once it has emailed about the job; server-owned |
 | `timeoutDays` | Number | Default 14, min 1, max 365 |
 | `isStale` | Boolean | Default `false`, indexed. Set by the stale checker |
 | `lastActivityAt` | Date | Default now. See below |
@@ -106,23 +107,11 @@ as activity must use a method that triggers the hooks, or set the field itself.
 are effectively one piece of state stored twice — the enum drives the UI badge,
 the boolean drives the checker's own candidate query.
 
-> **Known issue: `isStale` is never cleared.**
->
-> Nothing in either project sets `isStale` back to `false`. The stale checker only
-> ever sets it to `true`, and the field is excluded from `CreateJobInput`
-> (`frontend/src/types/job.ts`), so the edit form cannot send it either.
->
-> Once a job has gone stale that flag is permanent, with three consequences:
->
-> 1. Editing the job and setting its status back to `interviewing` leaves
->    `isStale: true`, so `JobCard` still renders it at 50% opacity with a
->    struck-through title and the line "No activity for N days" — while the badge
->    reads Interviewing.
-> 2. The stale checker queries `isStale: false`, so a revived job is never
->    evaluated for staleness again.
-> 3. The follow-up reminder also queries `isStale: false`, so it never sends for
->    that job again.
->
-> A fix means clearing `isStale` whenever a job's status moves off `stale` —
-> most cleanly in the `pre('findOneAndUpdate')` hook alongside `lastActivityAt`,
-> so it holds for every write path rather than just the edit form.
+The `pre('save')` and `pre('findOneAndUpdate')` hooks keep them in step: any
+write that sets `status` also sets `isStale` to `status === 'stale'`. Moving a
+job off `stale` through any write path therefore revives it — it renders
+normally again and both cron jobs consider it again. The stale checker's own
+`updateMany` bypasses the hooks and sets both fields itself.
+
+`isStale`, `lastActivityAt`, `followUpReminderSent` and `user` are server-owned:
+the job controller strips them from create and update bodies.

@@ -28,6 +28,24 @@ this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ### Fixed
 
+- **The internal stale-check endpoint was open when no secret was set.** It
+  compared the header with `INTERNAL_SECRET` directly, so with the variable unset
+  a request with no header matched and anyone could trigger the check and its
+  emails. Both internal endpoints now answer `503` until the secret is set, and
+  compare in constant time.
+- **Follow-up reminders never sent on Vercel, and would have repeated daily.**
+  There was no trigger endpoint, and nothing recorded that a reminder had gone
+  out. `POST /api/internal/run-follow-up-reminder` now runs it, and a new
+  server-owned `followUpReminderSent` flag means each job is reminded about once.
+- **A job that went stale stayed flagged forever.** `isStale` now follows
+  `status` on every write, so moving a job off `stale` revives it.
+- **Emails could be cut off on Vercel.** Sends were not awaited, so a function
+  could be frozen after the response, mid-send. Every send is now awaited and
+  still only logged on failure.
+- **Searching for `C++` or `(` caused a server error.** Search input is now
+  escaped before it is used as a regular expression, and capped at 100 characters.
+- Create and update bodies can no longer set server-owned fields such as
+  `isStale` or `lastActivityAt`.
 - **Login errors never appeared.** `frontend/src/lib/axios.ts` treated every 401
   as an expired access token, so a failed login triggered the silent-refresh
   flow. With no refresh token to send, `/auth/refresh` failed, the handler
@@ -73,12 +91,6 @@ this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ### Known issues
 
-- `isStale` is never cleared once set, so a job revived after going stale still
-  renders struck-through and is permanently skipped by both cron jobs. See
-  [docs/data-model.md](docs/data-model.md#status-and-staleness).
-- Follow-up reminder emails never send on the Vercel deployment — only the stale
-  check has an external trigger endpoint. See
-  [docs/deployment.md](docs/deployment.md#cron-on-serverless).
 - Filter and pagination state is not reflected in the URL. See
   [docs/accessibility.md](docs/accessibility.md#outstanding).
 

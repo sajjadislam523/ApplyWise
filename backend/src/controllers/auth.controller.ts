@@ -37,8 +37,9 @@ export const register = asyncHandler(async (req: Request, res: Response) => {
   // Persist refresh token hash in DB (rotate on every refresh)
   await User.findByIdAndUpdate(user.id, { refreshToken });
 
-  // Fire-and-forget — email failure never blocks the registration response
-  sendWelcomeEmail(user.email, user.name).catch((err) =>
+  // Awaited so the send finishes before a serverless function is frozen, but a
+  // failure is only logged — it never fails the registration.
+  await sendWelcomeEmail(user.email, user.name).catch((err) =>
     console.error('[Auth] Welcome email failed:', err)
   );
 
@@ -143,9 +144,10 @@ export const forgotPassword = asyncHandler(async (req: Request, res: Response) =
 
   const resetUrl = `${process.env.CLIENT_URL || 'http://localhost:3000'}/auth/reset-password?token=${rawToken}`;
 
-  // Fire-and-forget, like every other send — a failing SMTP must not turn into
-  // a 500 that tells the caller this address exists.
-  sendPasswordResetEmail(user.email, user.name, resetUrl, RESET_TOKEN_TTL_MINUTES).catch((err) =>
+  // Awaited so the send finishes before a serverless function is frozen. A
+  // failure is caught and logged, so a failing SMTP never turns into a 500 that
+  // tells the caller this address exists.
+  await sendPasswordResetEmail(user.email, user.name, resetUrl, RESET_TOKEN_TTL_MINUTES).catch((err) =>
     console.error('[Auth] Password reset email failed:', err)
   );
 

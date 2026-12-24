@@ -62,8 +62,8 @@ within five seconds, so a missing IP allowance surfaces as a fast, clear failure
 Optional. For Gmail, enable 2-factor authentication and create an
 [App Password](https://support.google.com/accounts/answer/185833) — your normal
 account password will not work. Leave the SMTP keys blank to run without email;
-every send is fire-and-forget, so nothing breaks, the messages simply never go
-out.
+every send is caught and logged, so nothing breaks, the messages simply never
+go out.
 
 ### Generating the JWT secrets
 
